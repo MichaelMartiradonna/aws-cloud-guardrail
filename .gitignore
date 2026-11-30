@@ -1,0 +1,15 @@
+.terraform/
+.terraform.lock.hcl
+terraform/.terraform/
+terraform/.build/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
+*.tfvars
+!terraform.tfvars.example
+__pycache__/
+*.pyc
+.env
+.env.*
+.DS_Store
+Thumbs.db
