@@ -132,8 +132,8 @@ data "aws_iam_policy_document" "security_detector_policy" {
     effect    = "Allow"
     actions   = ["bedrock:InvokeModel"]
     resources = [
-      "arn:aws:bedrock:*::foundation-model/*",
-      "arn:aws:bedrock:${var.aws_region}:${data.aws_caller_identity.current.account_id}:inference-profile/*",
+      "arn:aws:bedrock:*::foundation-model/amazon.nova-micro-v1:0",
+      "arn:aws:bedrock:${var.aws_region}:${data.aws_caller_identity.current.account_id}:inference-profile/${var.bedrock_model_id}",
     ]
   }
 }

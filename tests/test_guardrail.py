@@ -141,6 +141,53 @@ class SecurityDetectorTests(unittest.TestCase):
         self.assertEqual(len(sns.published), 1)
         self.assertIn("CidrIpv6=::/0", sns.published[0]["Message"])
 
+    def test_failed_api_call_with_error_code_is_ignored(self):
+        sns = FakeSns()
+        bedrock = FakeBedrock()
+        ev = sg_event("0.0.0.0/0", 22)
+        ev["detail"]["errorCode"] = "Client.UnauthorizedOperation"
+        res = sec.lambda_handler(ev, sns_client=sns, bedrock_client=bedrock)
+        self.assertFalse(res["alert_sent"])
+        self.assertEqual(sns.published, [])
+
+    def test_modify_security_group_rules_and_port_range_rollback(self):
+        sns = FakeSns()
+        bedrock = FakeBedrock()
+        ev = {
+            "region": "us-east-1",
+            "detail": {
+                "eventName": "ModifySecurityGroupRules",
+                "eventTime": "2026-11-30T17:00:00Z",
+                "awsRegion": "us-east-1",
+                "userIdentity": {"arn": "arn:aws:iam::000000000000:user/operator"},
+                "requestParameters": {
+                    "ModifySecurityGroupRulesRequest": {
+                        "GroupId": "sg-0123456789abcdef0",
+                        "SecurityGroupRule": {
+                            "SecurityGroupRule": {
+                                "IpProtocol": "tcp",
+                                "FromPort": 20,
+                                "ToPort": 25,
+                                "CidrIpv4": "0.0.0.0/0",
+                            }
+                        },
+                    }
+                },
+            },
+        }
+        res = sec.lambda_handler(ev, sns_client=sns, bedrock_client=bedrock)
+        self.assertTrue(res["alert_sent"])
+        self.assertIn("FromPort=20,ToPort=25", res["rollback_commands"][0])
+
+    def test_invalid_group_id_sanitized_against_injection(self):
+        sns = FakeSns()
+        bedrock = FakeBedrock()
+        ev = sg_event("0.0.0.0/0", 22)
+        ev["detail"]["requestParameters"]["groupId"] = "sg-123; rm -rf /"
+        res = sec.lambda_handler(ev, sns_client=sns, bedrock_client=bedrock)
+        self.assertEqual(res["group_id"], "invalid-sg-id")
+        self.assertNotIn("rm -rf", res["rollback_commands"][0])
+
 
 class FinOpsScannerTests(unittest.TestCase):
     def setUp(self):

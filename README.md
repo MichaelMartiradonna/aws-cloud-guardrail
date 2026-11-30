@@ -5,7 +5,7 @@ A least-privilege, ephemeral-friendly AWS security & FinOps guardrail provisione
 1. **Real-Time Security Misconfiguration Detector (`<30s`):** `CloudTrail → EventBridge → Lambda → Amazon Bedrock → SNS` catches public ingress (`0.0.0.0/0` or `::/0`) on sensitive ports (SSH `22`, RDP `3389`, DB ports, or all-traffic), summarizes the risk in plain English via Amazon Bedrock (with deterministic fallback so security alerts are never dropped), and emails a **human-in-the-loop AWS CLI rollback command** without auto-mutating infrastructure.
 2. **Scheduled Read-Only Zombie FinOps Scanner:** `EventBridge (daily) → Lambda → EC2 / Cost Explorer → SNS` identifies unattached EBS volumes (`available`), idle Elastic IPs, and 7-day unblended Cost Explorer spend, emitting read-only cleanup CLI recommendations.
 
-## Part 1 — Architecture Diagram
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -19,11 +19,11 @@ flowchart LR
     L2 --> SNS
 ```
 
-## Part 2 — Terraform & Unit Tests
+## Terraform & Unit Tests
 
 - Infrastructure as Code: [terraform/main.tf](terraform/main.tf), [terraform/variables.tf](terraform/variables.tf), [terraform/outputs.tf](terraform/outputs.tf), [terraform/versions.tf](terraform/versions.tf)
 - Lambda handlers: [lambdas/security_detector/handler.py](lambdas/security_detector/handler.py), [lambdas/finops_scanner/handler.py](lambdas/finops_scanner/handler.py)
-- Offline unit test suite (`5` tests, zero AWS credentials required):
+- Offline unit test suite (`8` tests, zero AWS credentials required):
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py" -v
@@ -64,14 +64,14 @@ Get-Content response.json
 terraform destroy -auto-approve
 ```
 
-## Parts 3–5 — Verified Live AWS Run & Same-Day Teardown (2026-11-30)
+## Verified Live AWS Run & Same-Day Teardown (2026-11-30)
 
 Full redacted log & verification record in [docs/teardown-proof.md](docs/teardown-proof.md):
 
 - **Pre-deploy AWS Budgets guardrail:** 2 active monthly budgets verified at `$0.00` spend before `terraform apply`.
   ![Redacted AWS Budgets dashboard at $0.00 spend](docs/screenshots/01-aws-budgets-guardrail.png)
 - **Live `terraform apply`:** `22 resources added, 0 changed, 0 destroyed` (`us-east-1`, Terraform `v1.17.2`).
-- **Live `<30s` port-22 test:** Opened `tcp/22 -> 0.0.0.0/0` on isolated empty Security Group `sg-0dcf0f51e7f31972b`; `CloudTrail → EventBridge → Lambda → Bedrock (fallback) → SNS` fired and delivered the alert email in **`23.4s`** (`88 MB / 128 MB` RAM) — Bedrock returned `ValidationException` (model access not enabled on the account), proving the deterministic fallback kept the security alert alive with zero dropped incidents — followed immediately by running the human-in-the-loop `revoke-security-group-ingress` rollback CLI command.
+- **Live `<30s` port-22 test:** Opened `tcp/22 -> 0.0.0.0/0` on isolated empty Security Group `sg-0dcf0f51e7f31972b`; `CloudTrail → EventBridge → Lambda → Bedrock (fallback) → SNS` fired and delivered the alert email in **`23.4s`** (`88 MB / 128 MB` RAM) — Bedrock returned `ValidationException` on the configured inference profile (not diagnosed further during this ephemeral run), proving the deterministic fallback kept the security alert alive with zero dropped incidents — followed immediately by running the human-in-the-loop `revoke-security-group-ingress` rollback CLI command.
   ![Redacted AWS SNS port-22 security alert email with human-in-the-loop rollback CLI command](docs/screenshots/02-sns-security-alert.png)
 - **Live FinOps scan:** Invoked read-only `finops_scanner` → `report_sent: true`, `unattached_ebs_count: 0`, `unused_eip_count: 0`, `cost_explorer_available: true`.
 - **Same-day teardown:** `terraform destroy -auto-approve` → **`Destroy complete! Resources: 22 destroyed.`** (`terraform state list` empty; temporary IAM deploy policy deleted immediately).

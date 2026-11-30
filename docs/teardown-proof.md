@@ -17,7 +17,7 @@ Verified 2 active monthly budgets (`$30.00` actual & forecast thresholds, `$0.00
 ## 3. Live `<30s` Port-22 Misconfiguration Test & Human-in-the-Loop Rollback
 
 - **Action:** Opened `tcp/22 -> 0.0.0.0/0` on isolated empty Security Group `sg-0dcf0f51e7f31972b` at `2026-11-30T17:38:28Z`.
-- **Detection latency:** **`23.4 seconds`** end-to-end (`CloudTrail → EventBridge → Lambda → Bedrock (deterministic fallback) → SNS`). On this account Bedrock returned `ValidationException` (model inference profile not enabled), demonstrating live that the deterministic fallback path prevents an AI outage from dropping a security alert.
+- **Detection latency:** **`23.4 seconds`** end-to-end (`CloudTrail → EventBridge → Lambda → Bedrock (deterministic fallback) → SNS`). Bedrock returned `ValidationException` on the configured inference profile (not diagnosed further during this ephemeral run), demonstrating live that the deterministic fallback path prevents an AI failure from dropping a security alert.
 - **Lambda telemetry:** `Duration: 7174.70 ms` · `Max Memory Used: 88 MB / 128 MB` · `Init Duration: 111.88 ms`.
 - **Rollback executed:** Immediately ran `aws ec2 revoke-security-group-ingress --group-id sg-0dcf0f51e7f31972b --protocol tcp --port 22 --cidr 0.0.0.0/0 --region us-east-1`.
 
