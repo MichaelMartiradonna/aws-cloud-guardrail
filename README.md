@@ -63,3 +63,15 @@ Get-Content response.json
 ```powershell
 terraform destroy -auto-approve
 ```
+
+## Parts 3–5 — Verified Live AWS Run & Same-Day Teardown (2026-11-30)
+
+Full redacted log & verification record in [docs/teardown-proof.md](docs/teardown-proof.md):
+
+- **Pre-deploy AWS Budgets guardrail:** 2 active monthly budgets verified at `$0.00` spend before `terraform apply`.
+  ![Redacted AWS Budgets dashboard at $0.00 spend](docs/screenshots/01-aws-budgets-guardrail.png)
+- **Live `terraform apply`:** `22 resources added, 0 changed, 0 destroyed` (`us-east-1`, Terraform `v1.17.2`).
+- **Live `<30s` port-22 test:** Opened `tcp/22 -> 0.0.0.0/0` on isolated empty Security Group `sg-0dcf0f51e7f31972b`; `CloudTrail → EventBridge → Lambda → Bedrock (fallback) → SNS` fired and delivered the alert email in **`23.4s`** (`88 MB / 128 MB` RAM) — Bedrock returned `ValidationException` (model access not enabled on the account), proving the deterministic fallback kept the security alert alive with zero dropped incidents — followed immediately by running the human-in-the-loop `revoke-security-group-ingress` rollback CLI command.
+  ![Redacted AWS SNS port-22 security alert email with human-in-the-loop rollback CLI command](docs/screenshots/02-sns-security-alert.png)
+- **Live FinOps scan:** Invoked read-only `finops_scanner` → `report_sent: true`, `unattached_ebs_count: 0`, `unused_eip_count: 0`, `cost_explorer_available: true`.
+- **Same-day teardown:** `terraform destroy -auto-approve` → **`Destroy complete! Resources: 22 destroyed.`** (`terraform state list` empty; temporary IAM deploy policy deleted immediately).
